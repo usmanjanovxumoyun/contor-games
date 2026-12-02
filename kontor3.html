@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mini Strike 3D</title>
+<style>
+  html,body{margin:0;overflow:hidden;background:#111;font-family:Arial;color:white}
+  #hud{position:fixed;inset:12px 12px auto;z-index:5;pointer-events:none;text-shadow:0 2px 4px #000}
+  #stats{font-size:16px;line-height:1.7}
+  #help{font-size:13px;opacity:.85;margin-top:5px}
+  #cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px;z-index:4;pointer-events:none}
+  #message{position:fixed;left:50%;top:20%;transform:translateX(-50%);font-size:22px;font-weight:bold;z-index:5;text-shadow:0 2px 5px #000}
+  #start{position:fixed;inset:0;z-index:10;background:linear-gradient(#000b,#000e);display:flex;align-items:center;justify-content:center;text-align:center}
+  #start button{font-size:22px;padding:14px 28px;border:0;border-radius:10px;background:#e0a22b;color:#161616;font-weight:bold}
+  #mobile{display:none;position:fixed;inset:auto 0 18px;z-index:8;pointer-events:none}
+  .mrow{display:flex;justify-content:space-between;padding:0 18px;align-items:end}
+  .pad{pointer-events:auto;width:120px;height:120px;border:2px solid #ffffff66;border-radius:50%;background:#ffffff18;position:relative;touch-action:none}
+  #stick{width:48px;height:48px;border-radius:50%;background:#ffffff99;position:absolute;left:34px;top:34px}
+  .actions{display:grid;grid-template-columns:repeat(2,62px);gap:8px;pointer-events:auto}
+  .actions button{height:56px;border:1px solid #fff8;border-radius:12px;background:#222b;color:white;font-weight:bold;touch-action:manipulation}
+  @media(pointer:coarse){#mobile{display:block}#help{max-width:70vw}}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="stats">❤️ 100　💰 0　☠️ 0　🔫 AK</div>
+  <div id="help">WASD yurish · Sichqon qarash · Chap tugma otish · 1 AK · 2 Pistolet · 3 Pichoq · 4 Bomba · G bomba · R o‘qlash</div>
+</div>
+<div id="cross">+</div><div id="message"></div>
+<div id="start"><div><h1>MINI STRIKE 3D</h1><p>Botlarni yeng, pul yig‘ va qurollarni almashtir.</p><button id="startBtn">O‘YINNI BOSHLASH</button></div></div>
+<div id="mobile"><div class="mrow">
+  <div class="pad" id="pad"><div id="stick"></div></div>
+  <div class="actions">
+    <button id="fireBtn">OTISH</button><button id="bombBtn">BOMBA</button>
+    <button id="akBtn">AK</button><button id="pistolBtn">PISTOLET</button>
+    <button id="knifeBtn">PICHOQ</button><button id="reloadBtn">O‘QLASH</button>
+  </div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x91c8ef);
+scene.fog = new THREE.Fog(0x91c8ef, 35, 115);
+const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, .1, 200);
+camera.position.set(0,1.7,8);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xdaf1ff,0x62513d,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);
+sun.position.set(-15,30,15);sun.castShadow=true;scene.add(sun);
+
+const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(160,160),mat(0x80633e));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const grid=new THREE.GridHelper(160,80,0x5c4b32,0x6d5739);grid.position.y=.015;scene.add(grid);
+
+// Arena walls
+function box(x,y,z,sx,sy,sz,color){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
+}
+box(0,2,-45,90,4,2,0x68737a);box(0,2,45,90,4,2,0x68737a);
+box(-45,2,0,2,4,90,0x68737a);box(45,2,0,2,4,90,0x68737a);
+
+// Colorful buildings and cover
+for(let i=0;i<18;i++){
+ const x=(Math.random()-.5)*72,z=(Math.random()-.5)*72;
+ if(Math.abs(x)<8&&Math.abs(z)<8)continue;
+ const w=4+Math.random()*5,h=3+Math.random()*7,d=4+Math.random()*5;
+ const colors=[0xc85d4a,0xd6b85b,0x6e9cbd,0xb9b1a3,0x8cba87];
+ box(x,h/2,z,w,h,d,colors[i%colors.length]);
+ box(x,h+.15,z,w+.2,.3,d+.2,0x55483d);
+ // windows
+ for(let side=-1;side<=1;side+=2){
+  for(let y=1.5;y<h-1;y+=2.2){
+   const win=box(x+side*(w/2+.02),y,z,.08,1.1,1.1,0x243e50);
+  }
+ }
+}
+for(let i=0;i<14;i++){
+ const x=(Math.random()-.5)*65,z=(Math.random()-.5)*65;
+ if(Math.abs(x)<7&&Math.abs(z)<7)continue;
+ box(x,.65,z,2.8,1.3,2.8,0x8b8b84);
+}
+
+// Player weapon view model
+const weaponGroup=new THREE.Group();camera.add(weaponGroup);scene.add(camera);
+function clearWeapon(){while(weaponGroup.children.length)weaponGroup.remove(weaponGroup.children[0]);}
+function gunPart(parent,x,y,z,sx,sy,sz,color){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));
+ m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;
+}
+function makeWeapon(type){
+ clearWeapon();
+ if(type==='AK'){
+  gunPart(weaponGroup,.34,-.28,-.65,.16,.16,.85,0x292d2e);
+  gunPart(weaponGroup,.34,-.38,-.5,.12,.22,.28,0x6b4328);
+  gunPart(weaponGroup,.34,-.18,-.25,.09,.08,.42,0x171a1b);
+  gunPart(weaponGroup,.34,-.29,-.98,.08,.08,.15,0x111111);
+ } else if(type==='PISTOL'){
+  gunPart(weaponGroup,.32,-.29,-.55,.13,.13,.42,0x282a2c);
+  gunPart(weaponGroup,.32,-.39,-.48,.11,.2,.15,0x493c30);
+ } else if(type==='PICHOQ'){
+  gunPart(weaponGroup,.32,-.3,-.5,.07,.08,.28,0x493c30);
+  const blade=gunPart(weaponGroup,.32,-.25,-.78,.045,.07,.36,0xc8d5dc);
+  blade.rotation.x=-.12;
+ } else {
+  gunPart(weaponGroup,.32,-.28,-.55,.16,.18,.24,0x2e3435);
+  gunPart(weaponGroup,.32,-.28,-.76,.09,.09,.2,0x202020);
+ }
+}
+let weapon='AK',health=100,money=0,kills=0,ammo=30,playing=false;
+makeWeapon(weapon);
+
+const bots=[];
+function makeBot(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const shirt=mat([0x5a8b45,0x9b493c,0x4b668d,0x7b5b9b][Math.floor(Math.random()*4)]);
+ const pants=mat(0x343b42),skin=mat(0xb98766),dark=mat(0x252729);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.65,.9,.35),shirt);body.position.y=1.25;body.castShadow=true;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),skin);head.position.y=1.9;head.castShadow=true;g.add(head);
+ const legs=[];
+ for(const s of [-1,1]){
+  const leg=new THREE.Mesh(new THREE.BoxGeometry(.22,.7,.24),pants);leg.position.set(s*.17,.48,0);leg.castShadow=true;g.add(leg);legs.push(leg);
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(.18,.65,.2),shirt);arm.position.set(s*.43,1.35,-.04);arm.rotation.z=s*.12;g.add(arm);
+ }
+ // AK visible on bot, oriented forward (-Z); whole body rotates, so back is visible too
+ const botGun=new THREE.Group();botGun.position.set(.38,1.32,-.25);g.add(botGun);
+ gunPart(botGun,0,0,-.35,.09,.09,.65,0x202324);
+ gunPart(botGun,0,-.08,-.2,.08,.16,.2,0x5d422a);
+ const backpack=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.18),mat(0x3b4934));backpack.position.set(0,1.35,.25);g.add(backpack);
+ scene.add(g);
+ bots.push({g,hp:100,shot:0,legs,alive:true});
+}
+for(let i=0;i<9;i++)makeBot((Math.random()-.5)*55,(Math.random()-.5)*55);
+
+const keys={};
+addEventListener('keydown',e=>{
+ keys[e.code]=true;
+ if(e.code==='Digit1')setWeapon('AK');
+ if(e.code==='Digit2')setWeapon('PISTOLET');
+ if(e.code==='Digit3')setWeapon('PICHOQ');
+ if(e.code==='Digit4')setWeapon('BOMBA');
+ if(e.code==='KeyG')throwBomb();
+ if(e.code==='KeyR')reload();
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+function setWeapon(w){weapon=w;makeWeapon(w);document.getElementById('stats').textContent=`❤️ ${health}　💰 ${money}　☠️ ${kills}　🔫 ${weapon}`;}
+function reload(){if(weapon==='AK')ammo=30;else if(weapon==='PISTOLET')ammo=12;showMsg('O‘q to‘ldirildi');}
+let yaw=0,pitch=0;
+function look(dx,dy){yaw-=dx*.002;pitch-=dy*.002;pitch=Math.max(-1.35,Math.min(1.35,pitch));camera.rotation.set(pitch,yaw,0,'YXZ');}
+renderer.domElement.addEventListener('click',()=>{if(playing&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement)look(e.movementX,e.movementY);});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+let firing=false;
+renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0){firing=true;shoot();}});
+addEventListener('mouseup',e=>{if(e.button===0)firing=false;});
+function showMsg(t){const el=document.getElementById('message');el.textContent=t;setTimeout(()=>{if(el.textContent===t)el.textContent='';},1200);}
+const ray=new THREE.Raycaster();
+function shoot(){
+ if(!playing)return;
+ if(weapon==='BOMBA'){throwBomb();return;}
+ if(weapon==='PICHOQ'){
+  let target=null,best=3;
+  bots.forEach(b=>{if(!b.alive)return;const d=b.g.position.distanceTo(camera.position);if(d<best){best=d;target=b;}});
+  if(target)damageBot(target,100);
+  return;
+ }
+ if(ammo<=0){showMsg('O‘q tugadi — R bosing');return;}
+ ammo--;
+ ray.setFromCamera(new THREE.Vector2(0,0),camera);
+ const candidates=bots.filter(b=>b.alive).map(b=>b.g);
+ const hits=ray.intersectObjects(candidates,true);
+ if(hits.length){
+  let obj=hits[0].object;
+  while(obj.parent&&!bots.some(b=>b.g===obj))obj=obj.parent;
+  const b=bots.find(b=>b.g===obj);if(b)damageBot(b,weapon==='AK'?34:50);
+ }
+}
+function damageBot(b,d){
+ b.hp-=d;
+ if(b.hp<=0&&b.alive){b.alive=false;scene.remove(b.g);kills++;money+=500;showMsg('+500 pul');setWeapon(weapon);}
+}
+let bombs=[];
+function throwBomb(){
+ if(!playing)return;
+ const geom=new THREE.SphereGeometry(.18,12,10),mesh=new THREE.Mesh(geom,mat(0x252525));
+ mesh.position.copy(camera.position);mesh.position.y-=.15;
+ const dir=new THREE.Vector3();camera.getWorldDirection(dir);
+ scene.add(mesh);bombs.push({mesh,vel:dir.multiplyScalar(14).add(new THREE.Vector3(0,5,0)),life:1.8});
+ showMsg('Bomba tashlandi!');
+}
+function explode(pos){
+ const boom=new THREE.Mesh(new THREE.SphereGeometry(2.8,16,12),new THREE.MeshBasicMaterial({color:0xff8a20,transparent:true,opacity:.45}));
+ boom.position.copy(pos);scene.add(boom);setTimeout(()=>scene.remove(boom),250);
+ bots.forEach(b=>{if(b.alive&&b.g.position.distanceTo(pos)<5)damageBot(b,100);});
+}
+let last=performance.now(),lastShot=0;
+function animate(now){
+ requestAnimationFrame(animate);
+ const dt=Math.min((now-last)/1000,.05);last=now;
+ if(playing){
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  const speed=keys.ShiftLeft?8:5;
+  if(keys.KeyW)camera.position.addScaledVector(forward,speed*dt);
+  if(keys.KeyS)camera.position.addScaledVector(forward,-speed*dt);
+  if(keys.KeyA)camera.position.addScaledVector(right,-speed*dt);
+  if(keys.KeyD)camera.position.addScaledVector(right,speed*dt);
+  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-42,42);
+  camera.position.z=THREE.MathUtils.clamp(camera.position.z,-42,42);
+  camera.position.y=1.7;
+  if(firing&&now-lastShot> (weapon==='AK'?115:300)){lastShot=now;shoot();}
+  bots.forEach(b=>{
+   if(!b.alive)return;
+   const dx=camera.position.x-b.g.position.x,dz=camera.position.z-b.g.position.z;
+   const dist=Math.hypot(dx,dz);
+   b.g.rotation.y=Math.atan2(-dx,-dz);
+   if(dist>7){b.g.position.x+=dx/dist*dt*1.25;b.g.position.z+=dz/dist*dt*1.25;}
+   b.shot+=dt;
+   if(dist<24&&b.shot>1.3){
+    b.shot=0;
+    if(Math.random()<.28){health=Math.max(0,health-8);document.getElementById('stats').textContent=`❤️ ${health}　💰 ${money}　☠️ ${kills}　🔫 ${weapon}`;if(health<=0){showMsg('YUTQAZDING! Qayta boshlash uchun sahifani yangila.');playing=false;}}
+   }
+  });
+  bombs.forEach((b,i)=>{b.life-=dt;b.vel.y-=9.8*dt;b.mesh.position.addScaledVector(b.vel,dt);if(b.mesh.position.y<.2||b.life<=0){explode(b.mesh.position);scene.remove(b.mesh);bombs.splice(i,1);}});
+ }
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+
+document.getElementById('startBtn').onclick=()=>{
+ playing=true;document.getElementById('start').style.display='none';
+ renderer.domElement.requestPointerLock?.();
+};
+function mobileFire(){shoot();}
+document.getElementById('fireBtn').ontouchstart=e=>{e.preventDefault();firing=true;shoot();};
+document.getElementById('fireBtn').ontouchend=()=>firing=false;
+document.getElementById('bombBtn').onclick=throwBomb;
+document.getElementById('akBtn').onclick=()=>setWeapon('AK');
+document.getElementById('pistolBtn').onclick=()=>setWeapon('PISTOLET');
+document.getElementById('knifeBtn').onclick=()=>setWeapon('PICHOQ');
+document.getElementById('reloadBtn').onclick=reload;
+
+// Mobile movement joystick
+const pad=document.getElementById('pad'),stick=document.getElementById('stick');
+let joy={x:0,y:0},touchId=null;
+pad.addEventListener('touchstart',e=>{e.preventDefault();touchId=e.changedTouches[0].identifier;moveStick(e.changedTouches[0]);},{passive:false});
+pad.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===touchId)moveStick(t);},{passive:false});
+function moveStick(t){
+ const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ let x=t.clientX-cx,y=t.clientY-cy;const len=Math.hypot(x,y),max=42;
+ if(len>max){x=x/len*max;y=y/len*max;}
+ joy.x=x/max;joy.y=y/max;stick.style.left=(34+x)+'px';stick.style.top=(34+y)+'px';
+}
+function resetStick(){joy.x=joy.y=0;stick.style.left='34px';stick.style.top='34px';touchId=null;}
+pad.addEventListener('touchend',resetStick);pad.addEventListener('touchcancel',resetStick);
+const oldAnimate=animate;
+// Apply joystick motion in the frame loop through a lightweight interval
+setInterval(()=>{
+ if(!playing)return;
+ const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+ camera.position.addScaledVector(f,-joy.y*.12);
+ camera.position.addScaledVector(r,joy.x*.12);
+},16);
+
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+})();
+</script>
+</body>
+</html>
